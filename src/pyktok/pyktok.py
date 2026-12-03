@@ -18,41 +18,27 @@ from pathlib import Path
 from typing import Literal
 
 import browser_cookie3
-import numpy as np
 import pandas as pd
 import requests
 from bs4 import BeautifulSoup
 from TikTokApi import TikTokApi
 
 from .client import UnofficialApiClient
+from .constants import (
+    context_dict,
+    headers,
+    ms_token,
+    runsb_err,
+    runsb_rec,
+    url_regex,
+    video_id_regex,
+)
 from .metadata import VideoMetadata
 
 logger = logging.getLogger(__name__)
 
 global cookies
 cookies = dict()
-
-url_regex = "(?<=\.com/)(.+?)(?=\?|$)"
-video_id_regex = "(?<=/video/)([0-9]+)"
-
-ms_token = os.environ.get("ms_token", None)
-
-headers = {
-    "Accept-Encoding": "gzip, deflate, sdch",
-    "Accept-Language": "en-US,en;q=0.8",
-    "Upgrade-Insecure-Requests": "1",
-    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/56.0.2924.87 Safari/537.36",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
-    "Cache-Control": "max-age=0",
-    "Connection": "keep-alive",
-}
-context_dict = {
-    "viewport": {"width": 0, "height": 0},
-    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/88.0.4324.150 Safari/537.36",
-}
-
-runsb_rec = 'If pyktok does not operate as expected, you may find it helpful to run the \'specify_browser\' function. \'specify_browser\' takes as its sole argument a string representing a browser installed on your system, e.g. "chrome," "firefox," "edge," etc.'
-runsb_err = 'No browser defined for cookie extraction. We strongly recommend you run \'specify_browser\', which takes as its sole argument a string representing a browser installed on your system, e.g. "chrome," "firefox," "edge," etc.'
 
 logger.info(runsb_rec)
 
@@ -75,18 +61,6 @@ def deduplicate_metadata(metadata_fn, video_df, dedup_field="video_id"):
     else:
         combined_data = video_df
     return combined_data.drop_duplicates(dedup_field)
-
-
-# currently unused, but leaving it in case it's needed later
-"""
-def fix_tt_url(tt_url):
-    if 'www.' not in tt_url.lower():
-        url_parts = tt_url.split('://')
-        fixed_url = url_parts[0] + '://www.' + url_parts[1]
-        return fixed_url
-    else:
-        return tt_url
-"""
 
 
 def get_tiktok_json(video_url: str, browser_name: str | None = None) -> dict | None:
