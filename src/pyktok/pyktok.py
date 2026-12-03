@@ -12,6 +12,7 @@ import os
 import random
 import re
 import time
+from dataclasses import asdict, fields
 from datetime import datetime
 from pathlib import Path
 
@@ -21,6 +22,8 @@ import pandas as pd
 import requests
 from bs4 import BeautifulSoup
 from TikTokApi import TikTokApi
+
+from .metadata import VideoMetadata
 
 logger = logging.getLogger(__name__)
 
@@ -354,6 +357,27 @@ def save_tiktok(
             with open(metadata_fn, "w", encoding="utf-8") as fn:
                 json.dump(data_slot, fn, ensure_ascii=False, indent=2)
             logger.info("Saved metadata for video %s to %s", video_url, metadata_fn)
+
+
+def collate_metadata(
+    output_dir: str | os.PathLike = "output", metadata_fn: str | None = None
+) -> pd.DataFrame:
+    """Read all <username>/<video_id>.json files in output_dir into one DataFrame.
+
+    If metadata_fn is given, the DataFrame is also written to that CSV file.
+    """
+    rows = []
+    for json_fn in sorted(Path(output_dir).glob("*/*.json")):
+        with open(json_fn, encoding="utf-8") as fn:
+            video_obj = json.load(fn)
+        rows.append(asdict(VideoMetadata.from_json(video_obj)))
+
+    columns = [field.name for field in fields(VideoMetadata)]
+    metadata = pd.DataFrame(rows, columns=columns)
+    if metadata_fn:
+        metadata.to_csv(metadata_fn, index=False)
+        logger.info("Saved metadata of %d videos to %s", len(metadata), metadata_fn)
+    return metadata
 
 
 # the function below is based on this one: https://github.com/davidteather/TikTok-Api/blob/main/examples/user_example.py
