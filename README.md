@@ -6,6 +6,8 @@ $\color{red}All\ Pyktok\ updates\ are\ suspended\ until\ the\ ban\ is\ lifted.\$
 -->
 **A simple module to collect video, text, and metadata from TikTok.**
 
+> **Note:** This is a friendly fork of [Pyktok](https://github.com/dfreelon/pyktok) by Deen Freelon. All credit for the original package goes to its author. This fork mainly tidies things up: it uses Python's `logging` module instead of `print`, saves each video and its raw JSON metadata to `output/<username>/<video_id>.*` (use `collate_metadata` to combine them into one table), and collects comments through TikTok's hidden API without a browser. To install this fork, see [Installing this fork from GitHub](#installing-this-fork-from-github-with-uv) below.
+
 We developed Pyktok ("pick-tock") because none of the existing TikTok data collection utilities we could find suited our needs. Pyktok pulls its data directly from the JSON objects embedded in Tiktok pages and from hidden APIs with no public documentation. Here are its major features:
 
  - Download TikTok videos
@@ -28,6 +30,34 @@ Please note that [a number of US states have banned TikTok on state-owned device
 
 1. ```pip install pyktok```
 2. You'll also need to install the binaries for playwright using the `playwright install` (and possibly `playwright install-deps`) command in your local console.
+
+#### Installing this fork from GitHub (with uv)
+
+`pip install pyktok` installs the original package from PyPI. To use this fork instead, install it directly from GitHub with [uv](https://docs.astral.sh/uv/):
+
+```bash
+# add it to your uv project
+uv add git+https://github.com/mrwunderbar666/pyktok
+
+# or install it into the current environment
+uv pip install git+https://github.com/mrwunderbar666/pyktok
+```
+
+`save_tiktok_multi_page` still uses TikTokApi, which needs a browser for Playwright:
+
+```bash
+uv run playwright install chromium
+```
+
+To work on the code itself (and run the tests or the Streamlit app):
+
+```bash
+git clone https://github.com/mrwunderbar666/pyktok
+cd pyktok
+uv sync
+uv run pytest
+uv run streamlit run app.py
+```
 
 **Requirements**
 
