@@ -6,7 +6,7 @@ from datetime import datetime
 class VideoMetadata:
     """One row of video metadata, built from TikTok's raw JSON for a single video.
 
-    The fields (and their order) match the columns of `generate_data_row`.
+    The fields (and their order) match the columns of old `generate_data_row`.
     """
 
     video_id: str
