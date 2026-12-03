@@ -10,6 +10,7 @@ import browser_cookie3
 from bs4 import BeautifulSoup
 from datetime import datetime
 import json
+import logging
 import numpy as np
 import os
 import pandas as pd
@@ -18,6 +19,8 @@ import re
 import requests
 from TikTokApi import TikTokApi
 import time
+
+logger = logging.getLogger(__name__)
 
 global cookies
 cookies = dict()
@@ -43,7 +46,7 @@ context_dict = {'viewport': {'width': 0,
 runsb_rec = ('If pyktok does not operate as expected, you may find it helpful to run the \'specify_browser\' function. \'specify_browser\' takes as its sole argument a string representing a browser installed on your system, e.g. "chrome," "firefox," "edge," etc.')
 runsb_err = 'No browser defined for cookie extraction. We strongly recommend you run \'specify_browser\', which takes as its sole argument a string representing a browser installed on your system, e.g. "chrome," "firefox," "edge," etc.'
 
-print(runsb_rec)
+logger.info(runsb_rec)
 
 class BrowserNotSpecifiedError(Exception):
     def __init__(self):
@@ -231,7 +234,7 @@ def alt_get_tiktok_json(video_url,browser_name=None):
     try:
         tt_json = json.loads(tt_script.string)
     except AttributeError:
-        print("The function encountered a downstream error and did not deliver any data, which happens periodically for various reasons. Please try again later.")
+        logger.error("The function encountered a downstream error and did not deliver any data, which happens periodically for various reasons. Please try again later.")
         return
     return tt_json
 
@@ -243,7 +246,7 @@ def save_tiktok(video_url,
     if 'cookies' not in globals() and browser_name is None:
         raise BrowserNotSpecifiedError
     if save_video == False and metadata_fn == '':
-        print('Since save_video and metadata_fn are both False/blank, the program did nothing.')
+        logger.warning('Since save_video and metadata_fn are both False/blank, the program did nothing.')
         return
 
     tt_json = get_tiktok_json(video_url,browser_name)
@@ -276,7 +279,7 @@ def save_tiktok(video_url,
                 tt_video = requests.get(tt_video_url, allow_redirects=True, headers=headers, cookies=cookies)
             with open(video_fn, 'wb') as fn:
                 fn.write(tt_video.content)
-            print("Saved video\n", tt_video_url, "\nto\n", os.getcwd())
+            logger.info("Saved video %s to %s", tt_video_url, os.getcwd())
 
         if metadata_fn != '':
             data_slot = tt_json['ItemModule'][video_id]
@@ -309,7 +312,7 @@ def save_tiktok(video_url,
             tt_video = requests.get(tt_video_url, allow_redirects=True, headers=headers, cookies=cookies)
             with open(video_fn, 'wb') as fn:
                 fn.write(tt_video.content)
-            print("Saved video\n", video_url, "\nto\n", os.getcwd())
+            logger.info("Saved video %s to %s", video_url, os.getcwd())
 
         if metadata_fn != '':
             data_slot = tt_json["__DEFAULT_SCOPE__"]['webapp.video-detail']['itemInfo']['itemStruct']
@@ -324,7 +327,7 @@ def save_tiktok(video_url,
             else:
                 combined_data = data_row
             combined_data.to_csv(metadata_fn,index=False)
-            print("Saved metadata for video\n", video_url, "\nto\n", os.getcwd())
+            logger.info("Saved metadata for video %s to %s", video_url, os.getcwd())
 
         if return_fns == True:
             return {'video_fn':video_fn,'metadata_fn':metadata_fn}
@@ -387,7 +390,7 @@ def save_tiktok_multi_urls(video_urls,
     for u in tt_urls:
         save_tiktok(u,save_video,metadata_fn,browser_name)
         time.sleep(random.randint(1, sleep))
-    print('Saved',len(tt_urls),'videos and/or lines of metadata')
+    logger.info('Saved %d videos and/or lines of metadata', len(tt_urls))
 
 def save_tiktok_multi_page(tt_ent,
                            ent_type="user",
@@ -436,6 +439,6 @@ def save_tiktok_comments(video_url,
             filename = regex_url.replace('/', '_') + '_comments.csv'
         data_to_save = deduplicate_metadata(filename,comment_results,'cid')
         data_to_save.to_csv(filename,mode='w',index=False)
-        print(len(comment_results),"comments saved.")
+        logger.info("%d comments saved.", len(comment_results))
     if return_comments:
         return comment_results
