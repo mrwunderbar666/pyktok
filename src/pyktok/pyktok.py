@@ -13,8 +13,9 @@ import random
 import re
 import time
 from dataclasses import asdict, fields
-from datetime import datetime
+from itertools import islice
 from pathlib import Path
+from typing import Literal
 
 import browser_cookie3
 import numpy as np
@@ -23,6 +24,7 @@ import requests
 from bs4 import BeautifulSoup
 from TikTokApi import TikTokApi
 
+from .client import UnofficialApiClient
 from .metadata import VideoMetadata
 
 logger = logging.getLogger(__name__)
@@ -338,35 +340,27 @@ def save_tiktok_multi_page(
     )
 
 
-# the function below is based on this one: https://github.com/davidteather/TikTok-Api/blob/main/examples/comment_example.py
-
-
-async def get_comments(video_id, comment_count=30, headless=True):
-    comment_list = []
-    async with TikTokApi() as api:
-        await api.create_sessions(
-            headless=headless,
-            ms_tokens=[ms_token],
-            num_sessions=1,
-            sleep_after=3,
-            context_options=context_dict,
-        )
-        video = api.video(id=video_id)
-        async for comment in video.comments(count=comment_count):
-            comment_list.append(comment.as_dict)
-    return pd.DataFrame(comment_list)
+def get_comments(
+    video_id: str | int,
+    comment_count: int = 30,
+    browser_name: Literal["chrome", "firefox"] = "chrome",
+) -> pd.DataFrame:
+    """Up to comment_count raw (top-level) comments of a video, via the hidden API."""
+    client = UnofficialApiClient(browser_name)
+    comments = client.get_comments(video_id, replies=False)
+    return pd.DataFrame(list(islice(comments, comment_count)))
 
 
 def save_tiktok_comments(
     video_url,
     filename="",
     comment_count=30,
-    headless=True,
+    browser_name: Literal["chrome", "firefox"] = "chrome",
     save_comments=True,
     return_comments=True,
 ):
     video_id = int(re.findall(video_id_regex, video_url)[0])
-    comment_results = asyncio.run(get_comments(video_id, comment_count, headless))
+    comment_results = get_comments(video_id, comment_count, browser_name)
     if save_comments:
         if filename == "":
             regex_url = re.findall(url_regex, video_url)[0]
