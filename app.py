@@ -28,6 +28,7 @@ options = {
     "download_music_page": "Download up to 15 metadata lines from a music page",
     "download_comments": "Download all video comments initially visible on the page",
     "download_comments_multiple_videos": "Download visible comments from multiple videos at the same time",
+    "collate_metadata": "Combine the metadata of all downloaded videos into one CSV file",
 }
 
 selected_option = st.selectbox(
@@ -135,3 +136,18 @@ elif selected_key in ("download_comments", "download_comments_multiple_videos"):
                     st.error("No comments found")
                 else:
                     st.success("Download completed")
+
+
+elif selected_key == "collate_metadata":
+    output_dir = st.text_input("Folder with the downloaded videos:", "output")
+    metadata = pyk.collate_metadata(output_dir)
+    if metadata.empty:
+        st.error(f'Error: No metadata found in "{output_dir}"')
+    else:
+        st.dataframe(metadata)
+        st.download_button(
+            "Download CSV",
+            metadata.to_csv(index=False),
+            file_name="metadata.csv",
+            mime="text/csv",
+        )
