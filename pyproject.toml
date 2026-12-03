@@ -29,3 +29,9 @@ dependencies = ["beautifulsoup4",
 
 [project.urls]
 "Homepage" = "https://github.com/dfreelon/pyktok"
+
+[dependency-groups]
+dev = ["ruff>=0.6"]
+
+[tool.ruff]
+target-version = "py310"
