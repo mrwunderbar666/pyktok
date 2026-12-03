@@ -52,32 +52,27 @@ Historically it has been prudent to run the `specify_browser` function first to 
 
 Please note that functions that start with "get" will return data to working memory, while those starting with "save" will save data to disk without returning anything.
 
-To download a single TikTok video and one line of metadata to the file "video_data.csv":
+To download a single TikTok video and its metadata. Both are saved to `output/<username>/<video_id>.mp4` and `output/<username>/<video_id>.json` (change the destination with `output_dir`):
 ```python    
 pyk.save_tiktok('https://www.tiktok.com/@tiktok/video/7106594312292453675?is_copy_url=1&is_from_webapp=v1',
-	        True,
-                'video_data.csv')
-```    
-To download another TikTok video and add its metadata to the same file as above:
-```python   
-pyk.save_tiktok('https://www.tiktok.com/@tiktok/video/7011536772089924869?is_copy_url=1&is_from_webapp=v1',
-	        True,
-                'video_data.csv')
+	        save_video=True,
+                save_metadata=True,
+                output_dir='output')
 ```   
-To download metadata ONLY from the video URLs used in the preceding two lines of code (to also download the videos, change ```False``` to ```True```). If TikTok autobans the scraper, try changing the 1 to a higher number to increase the number of seconds between executions.
+To download metadata ONLY from the video URLs below (to also download the videos, change ```False``` to ```True```). If TikTok autobans the scraper, try changing the 1 to a higher number to increase the number of seconds between executions.
 ```python
 tiktok_videos = ['https://www.tiktok.com/@tiktok/video/7106594312292453675?is_copy_url=1&is_from_webapp=v1',
                  'https://www.tiktok.com/@tiktok/video/7011536772089924869?is_copy_url=1&is_from_webapp=v1']
 pyk.save_tiktok_multi_urls(tiktok_videos,
                            False,
-                     	  'tiktok_data.csv',
+                     	   True,
                      	   1)
 ```
 
 To download around 30 metadata lines from a *user* page (you can get the videos by setting `save_video` to `True`): 
 
 ```python    
-pyk.save_tiktok_multi_page('tiktok',ent_type='user',save_video=False,metadata_fn='tiktok.csv')
+pyk.save_tiktok_multi_page('tiktok',ent_type='user',save_video=False,save_metadata=True)
 ```
 
 If this or the following two functions delivers an `EmptyResponseException`, try setting `headless=False`.
@@ -85,13 +80,13 @@ If this or the following two functions delivers an `EmptyResponseException`, try
 To download around 30 metadata lines from a *hashtag* page: 
 
 ```python    
-pyk.save_tiktok_multi_page('datascience',ent_type='hashtag',save_video=False,metadata_fn='datascience.csv')
+pyk.save_tiktok_multi_page('datascience',ent_type='hashtag',save_video=False,save_metadata=True)
 ```
 
 To download around 30 metadata lines from related videos from a *video* page: 
 
 ```python    
-pyk.save_tiktok_multi_page('https://www.tiktok.com/@tiktok/video/7106594312292453675',ent_type='video_related',save_video=False,metadata_fn='7106594312292453675.csv')
+pyk.save_tiktok_multi_page('https://www.tiktok.com/@tiktok/video/7106594312292453675',ent_type='video_related',save_video=False,save_metadata=True)
 ```
 
 To download around 30 comments from a video (the underlying code interprets `comment_count` rather loosely): 

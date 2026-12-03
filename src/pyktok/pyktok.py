@@ -6,19 +6,21 @@ Created on Thu Jul 14 14:06:01 2022
 """
 
 import asyncio
-import browser_cookie3
-from bs4 import BeautifulSoup
-from datetime import datetime
 import json
 import logging
-import numpy as np
 import os
-import pandas as pd
 import random
 import re
-import requests
-from TikTokApi import TikTokApi
 import time
+from datetime import datetime
+from pathlib import Path
+
+import browser_cookie3
+import numpy as np
+import pandas as pd
+import requests
+from bs4 import BeautifulSoup
+from TikTokApi import TikTokApi
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +57,7 @@ class BrowserNotSpecifiedError(Exception):
         super().__init__(runsb_err)
 
 
-def specify_browser(browser):
+def specify_browser(browser: str) -> None:
     global cookies
     cookies = getattr(browser_cookie3, browser)(domain_name=".tiktok.com")
 
@@ -70,7 +72,7 @@ def deduplicate_metadata(metadata_fn, video_df, dedup_field="video_id"):
     return combined_data.drop_duplicates(dedup_field)
 
 
-def generate_data_row(video_obj):
+def generate_data_row(video_obj: dict) -> pd.DataFrame:
     data_header = [
         "video_id",
         "video_timestamp",
@@ -208,7 +210,7 @@ def fix_tt_url(tt_url):
 """
 
 
-def get_tiktok_json(video_url, browser_name=None):
+def get_tiktok_json(video_url: str, browser_name: str | None = None) -> dict | None:
     if "cookies" not in globals() and browser_name is None:
         raise BrowserNotSpecifiedError
     global cookies
@@ -226,7 +228,7 @@ def get_tiktok_json(video_url, browser_name=None):
     return tt_json
 
 
-def alt_get_tiktok_json(video_url, browser_name=None):
+def alt_get_tiktok_json(video_url: str, browser_name: str | None = None) -> dict | None:
     if "cookies" not in globals() and browser_name is None:
         raise BrowserNotSpecifiedError
     global cookies
@@ -248,13 +250,18 @@ def alt_get_tiktok_json(video_url, browser_name=None):
 
 
 def save_tiktok(
-    video_url, save_video=False, metadata_fn="", browser_name=None, return_fns=False
-):
+    video_url: str,
+    save_video: bool = True,
+    save_metadata: bool = True,
+    output_dir: str | os.PathLike = "output",
+    browser_name: str | None = None,
+) -> None:
+    """Save a TikTok video and/or its metadata to output_dir/<username>/<video_id>.mp4 / .json"""
     if "cookies" not in globals() and browser_name is None:
         raise BrowserNotSpecifiedError
-    if save_video == False and metadata_fn == "":
+    if not save_video and not save_metadata:
         logger.warning(
-            "Since save_video and metadata_fn are both False/blank, the program did nothing."
+            "Since save_video and save_metadata are both False, the program did nothing."
         )
         return
 
@@ -262,18 +269,16 @@ def save_tiktok(
 
     if tt_json is not None:
         video_id = list(tt_json["ItemModule"].keys())[0]
+        data_slot = tt_json["ItemModule"][video_id]
+        username = data_slot["author"]
+        base_path = Path(output_dir) / username
+        base_path.mkdir(parents=True, exist_ok=True)
 
-        if save_video == True:
-            regex_url = re.findall(url_regex, video_url)[0]
+        if save_video:
             if "imagePost" in tt_json["ItemModule"][video_id]:
                 slidecount = 1
                 for slide in tt_json["ItemModule"][video_id]["imagePost"]["images"]:
-                    video_fn = (
-                        regex_url.replace("/", "_")
-                        + "_slide_"
-                        + str(slidecount)
-                        + ".jpeg"
-                    )
+                    video_fn = base_path / f"{video_id}_slide_{slidecount}.jpeg"
                     tt_video_url = slide["imageURL"]["urlList"][0]
                     headers["referer"] = "https://www.tiktok.com/"
                     # include cookies with the video request
@@ -287,13 +292,12 @@ def save_tiktok(
                         fn.write(tt_video.content)
                     slidecount += 1
             else:
-                regex_url = re.findall(url_regex, video_url)[0]
-                video_fn = regex_url.replace("/", "_") + ".mp4"
+                video_fn = base_path / f"{video_id}.mp4"
                 try:
                     tt_video_url = tt_json["ItemModule"][video_id]["video"][
                         "downloadAddr"
                     ]
-                except:
+                except KeyError:
                     tt_video_url = tt_json["__DEFAULT_SCOPE__"]["webapp.video-detail"][
                         "itemInfo"
                     ]["itemStruct"]["video"]["downloadAddr"]
@@ -302,39 +306,37 @@ def save_tiktok(
                 tt_video = requests.get(
                     tt_video_url, allow_redirects=True, headers=headers, cookies=cookies
                 )
-            with open(video_fn, "wb") as fn:
-                fn.write(tt_video.content)
-            logger.info("Saved video %s to %s", tt_video_url, os.getcwd())
+                with open(video_fn, "wb") as fn:
+                    fn.write(tt_video.content)
+            logger.info("Saved video %s to %s", video_url, video_fn)
 
-        if metadata_fn != "":
-            data_slot = tt_json["ItemModule"][video_id]
-            data_row = generate_data_row(data_slot)
-            try:
-                user_id = list(tt_json["UserModule"]["users"].keys())[0]
-                data_row.loc[0, "author_verified"] = tt_json["UserModule"]["users"][
-                    user_id
-                ]["verified"]
-            except Exception:
-                pass
-            if os.path.exists(metadata_fn):
-                metadata = pd.read_csv(metadata_fn, keep_default_na=False)
-                combined_data = pd.concat([metadata, data_row])
-            else:
-                combined_data = data_row
-            combined_data.to_csv(metadata_fn, index=False)
+        if save_metadata:
+            metadata_fn = base_path / f"{video_id}.json"
+            with open(metadata_fn, "w", encoding="utf-8") as fn:
+                json.dump(data_slot, fn, ensure_ascii=False, indent=2)
+            logger.info("Saved metadata for video %s to %s", video_url, metadata_fn)
 
     else:
         tt_json = alt_get_tiktok_json(video_url, browser_name)
-        if save_video == True:
-            regex_url = re.findall(url_regex, video_url)[0]
-            video_fn = regex_url.replace("/", "_") + ".mp4"
+        if tt_json is None:
+            return
+        data_slot = tt_json["__DEFAULT_SCOPE__"]["webapp.video-detail"]["itemInfo"][
+            "itemStruct"
+        ]
+        video_id = data_slot["id"]
+        username = data_slot["author"]["uniqueId"]
+        base_path = Path(output_dir) / username
+        base_path.mkdir(parents=True, exist_ok=True)
+
+        if save_video:
+            video_fn = base_path / f"{video_id}.mp4"
             try:
                 tt_video_url = tt_json["__DEFAULT_SCOPE__"]["webapp.video-detail"][
                     "itemInfo"
                 ]["itemStruct"]["video"]["playAddr"]
                 if tt_video_url == "":
                     raise
-            except:
+            except KeyError:
                 tt_video_url = tt_json["__DEFAULT_SCOPE__"]["webapp.video-detail"][
                     "itemInfo"
                 ]["itemStruct"]["video"]["downloadAddr"]
@@ -345,29 +347,13 @@ def save_tiktok(
             )
             with open(video_fn, "wb") as fn:
                 fn.write(tt_video.content)
-            logger.info("Saved video %s to %s", video_url, os.getcwd())
+            logger.info("Saved video %s to %s", video_url, video_fn)
 
-        if metadata_fn != "":
-            data_slot = tt_json["__DEFAULT_SCOPE__"]["webapp.video-detail"]["itemInfo"][
-                "itemStruct"
-            ]
-            data_row = generate_data_row(data_slot)
-            try:
-                data_row.loc[0, "author_verified"] = tt_json["__DEFAULT_SCOPE__"][
-                    "webapp.video-detail"
-                ]["itemInfo"]["itemStruct"]["author"]
-            except Exception:
-                pass
-            if os.path.exists(metadata_fn):
-                metadata = pd.read_csv(metadata_fn, keep_default_na=False)
-                combined_data = pd.concat([metadata, data_row])
-            else:
-                combined_data = data_row
-            combined_data.to_csv(metadata_fn, index=False)
-            logger.info("Saved metadata for video %s to %s", video_url, os.getcwd())
-
-        if return_fns == True:
-            return {"video_fn": video_fn, "metadata_fn": metadata_fn}
+        if save_metadata:
+            metadata_fn = base_path / f"{video_id}.json"
+            with open(metadata_fn, "w", encoding="utf-8") as fn:
+                json.dump(data_slot, fn, ensure_ascii=False, indent=2)
+            logger.info("Saved metadata for video %s to %s", video_url, metadata_fn)
 
 
 # the function below is based on this one: https://github.com/davidteather/TikTok-Api/blob/main/examples/user_example.py
@@ -418,8 +404,13 @@ async def get_video_urls(tt_ent, ent_type="user", video_ct=30, headless=True):
 
 
 def save_tiktok_multi_urls(
-    video_urls, save_video=False, metadata_fn="", sleep=4, browser_name=None
-):
+    video_urls: str | list[str],
+    save_video: bool = False,
+    save_metadata: bool = False,
+    sleep: int = 4,
+    browser_name: str | None = None,
+    output_dir: str | os.PathLike = "output",
+) -> None:
     if "cookies" not in globals() and browser_name is None:
         raise BrowserNotSpecifiedError
     if type(video_urls) is str:
@@ -427,23 +418,26 @@ def save_tiktok_multi_urls(
     else:
         tt_urls = video_urls
     for u in tt_urls:
-        save_tiktok(u, save_video, metadata_fn, browser_name)
+        save_tiktok(u, save_video, save_metadata, output_dir, browser_name)
         time.sleep(random.randint(1, sleep))
-    logger.info("Saved %d videos and/or lines of metadata", len(tt_urls))
+    logger.info("Saved %d videos and/or metadata files", len(tt_urls))
 
 
 def save_tiktok_multi_page(
-    tt_ent,
-    ent_type="user",
-    video_ct=30,
-    headless=True,
-    save_video=False,
-    metadata_fn="",
-    sleep=4,
-    browser_name=None,
-):
+    tt_ent: str,
+    ent_type: str = "user",
+    video_ct: int = 30,
+    headless: bool = True,
+    save_video: bool = False,
+    save_metadata: bool = False,
+    sleep: int = 4,
+    browser_name: str | None = None,
+    output_dir: str | os.PathLike = "output",
+) -> None:
     video_urls = asyncio.run(get_video_urls(tt_ent, ent_type, video_ct, headless))
-    save_tiktok_multi_urls(video_urls, save_video, metadata_fn, sleep, browser_name)
+    save_tiktok_multi_urls(
+        video_urls, save_video, save_metadata, sleep, browser_name, output_dir
+    )
 
 
 # the function below is based on this one: https://github.com/davidteather/TikTok-Api/blob/main/examples/comment_example.py

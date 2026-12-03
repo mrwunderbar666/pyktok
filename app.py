@@ -21,8 +21,8 @@ browser_choice = st.selectbox("Choose your preferred browser:", browser_options)
 browser_name = "chrome" if browser_choice == "Chrome" else "firefox"
 
 options = {
-    "download_single_video": 'Download a single TikTok video and one line of metadata to the file "video_data.csv"',
-    "download_metadata": 'Download only metadata from a single TikTok video to the file "video_data.csv"',
+    "download_single_video": 'Download a single TikTok video and its metadata to the "output" folder',
+    "download_metadata": 'Download only metadata from a single TikTok video to the "output" folder',
     "download_user_page": "Download up to 30 metadata lines from a user page",
     "download_hashtag_page": "Download up to 15 metadata lines from a hashtag page",
     "download_music_page": "Download up to 15 metadata lines from a music page",
@@ -62,7 +62,7 @@ if selected_key == "download_single_video":
     elif not is_tiktok_url(single_tt_vid_url):
         st.error("Error: Not a valid TikTok URL")
     else:
-        pyk.save_tiktok(single_tt_vid_url, True, "video_data.csv", browser_name)
+        pyk.save_tiktok(single_tt_vid_url, True, True, browser_name=browser_name)
         # There is no need to check for the return value from the line above
         # because the previous statements ensure that only valid arguments
         # are passed to the function
@@ -90,7 +90,7 @@ elif selected_key == "download_metadata":
                 horizontal=True,
             )
             pyk.save_tiktok_multi_urls(
-                multi_tt_url_list, include_video_download == "Yes", "tiktok_data.csv", 1
+                multi_tt_url_list, include_video_download == "Yes", True, 1
             )
             st.success("Downloads Completed")
 
