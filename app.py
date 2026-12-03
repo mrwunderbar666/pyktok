@@ -1,7 +1,14 @@
 # You can run the streamlit as follows: streamlit run app.py
 
+import logging
+import sys
+
 import streamlit as st
-from src.pyktok import pyktok as pyk
+
+# show all pyktok log messages (info level) on the console, like the original print output
+logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
+
+from src.pyktok import pyktok as pyk  # noqa: E402
 
 
 st.set_page_config(page_title="Pyktok Streamlit app")
